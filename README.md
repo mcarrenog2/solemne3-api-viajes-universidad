@@ -249,5 +249,10 @@ Para publicarla en otra cuenta:
 src/entry.py            código de la API (Python)
 wrangler.toml           configuración: nombre del Worker, base D1 y límite de peticiones
 docs/datos_ejemplo.sql  datos ficticios para cargar en la base
+docs/pruebas.md         registro de las pruebas hechas a la API publicada
 README.md               esta documentación
 ```
+
+## ✅ Pruebas realizadas
+
+Martín Riquieros probó la API publicada desde la consola de Chrome con un viaje creado para la prueba, sin modificar los datos de ejemplo. Se probaron los cinco métodos y los casos de error (400, 404 y 405), y los siete códigos obtenidos coinciden con los esperados. El detalle está en [docs/pruebas.md](docs/pruebas.md).
