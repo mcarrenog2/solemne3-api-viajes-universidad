@@ -26,8 +26,8 @@ Desde el navegador solo se pueden hacer consultas `GET`. Los métodos `POST`, `P
 
 | Nombre completo | Sección |
 |---|---|
-| Martín Carreño Gallardo | Taller de Programación II |
-| Martín Riquieros Suazo | Taller de Programación II |
+| Martín Carreño Gallardo | 2 |
+| Martín Riquieros Suazo | 2 |
 
 ## 🧭 El problema
 
@@ -81,6 +81,8 @@ Códigos de error: `400` datos inválidos · `404` no existe · `405` método no
 
 ## 🧪 Ejemplos de uso
 
+Cada ejemplo crea su propio viaje y trabaja sobre él, así que se pueden copiar y ejecutar tal como están sin tocar los datos de ejemplo. El `id` que asigna la API puede ser distinto al que se muestra aquí.
+
 ### PowerShell (Windows)
 
 ```powershell
@@ -92,17 +94,24 @@ Invoke-RestMethod "$api/viajes/1"
 
 # POST: crear un viaje (responde 201 con el id asignado)
 $nuevo = @{ ruta = "Casa a campus Bellavista"; medio = "Micro"; fecha = "2026-11-30"; hora_salida = "07:20"; duracion_min = 45; atraso_min = 8 } | ConvertTo-Json
-Invoke-RestMethod "$api/viajes" -Method Post -Body $nuevo -ContentType "application/json"
+$creado = Invoke-RestMethod "$api/viajes" -Method Post -Body $nuevo -ContentType "application/json"
+$creado
+$id = $creado.id
 
-# PUT: reemplazar el viaje 1 completo
-$todo = @{ ruta = "Casa a campus Bellavista"; medio = "Colectivo"; fecha = "2026-11-24"; hora_salida = "07:30"; duracion_min = 32; atraso_min = 0 } | ConvertTo-Json
-Invoke-RestMethod "$api/viajes/1" -Method Put -Body $todo -ContentType "application/json"
+# PUT: reemplazar por completo el viaje recién creado
+$todo = @{ ruta = "Casa a campus Bellavista"; medio = "Colectivo"; fecha = "2026-11-30"; hora_salida = "07:30"; duracion_min = 32; atraso_min = 0 } | ConvertTo-Json
+Invoke-RestMethod "$api/viajes/$id" -Method Put -Body $todo -ContentType "application/json"
 
-# PATCH: cambiar solo el atraso del viaje 1
-Invoke-RestMethod "$api/viajes/1" -Method Patch -Body '{"atraso_min": 5}' -ContentType "application/json"
+# PATCH: cambiar solo el atraso
+Invoke-RestMethod "$api/viajes/$id" -Method Patch -Body '{"atraso_min": 5}' -ContentType "application/json"
 
-# DELETE: eliminar el viaje 1
-Invoke-RestMethod "$api/viajes/1" -Method Delete
+# DELETE: eliminar el viaje recién creado
+Invoke-RestMethod "$api/viajes/$id" -Method Delete
+
+# Errores: un dato inválido (400) y un viaje que no existe (404)
+$malo = @{ ruta = "Casa a campus Bellavista"; medio = "Micro"; fecha = "2026-11-30"; hora_salida = "07:20"; duracion_min = 45; atraso_min = 999 } | ConvertTo-Json
+try { Invoke-RestMethod "$api/viajes" -Method Post -Body $malo -ContentType "application/json" } catch { $_.Exception.Response.StatusCode.value__; $_.ErrorDetails.Message }
+try { Invoke-RestMethod "$api/viajes/9999" } catch { $_.Exception.Response.StatusCode.value__; $_.ErrorDetails.Message }
 ```
 
 ### curl (macOS, Linux o Git Bash)
@@ -110,15 +119,26 @@ Invoke-RestMethod "$api/viajes/1" -Method Delete
 ```bash
 API=https://solemne3-api-viajes-uni.mcarrenog-uss.workers.dev
 
+# GET: listar y obtener uno
 curl "$API/viajes"
-curl -X POST   "$API/viajes"   -H "Content-Type: application/json" -d '{"ruta":"Casa a campus Bellavista","medio":"Micro","fecha":"2026-11-30","hora_salida":"07:20","duracion_min":45,"atraso_min":8}'
-curl -X PUT    "$API/viajes/1" -H "Content-Type: application/json" -d '{"ruta":"Casa a campus Bellavista","medio":"Colectivo","fecha":"2026-11-24","hora_salida":"07:30","duracion_min":32,"atraso_min":0}'
-curl -X PATCH  "$API/viajes/1" -H "Content-Type: application/json" -d '{"atraso_min":5}'
-curl -X DELETE "$API/viajes/1"
-curl -i "$API/viajes/999"   # -i muestra el código de estado (404)
+curl "$API/viajes/1"
+
+# POST: crear un viaje y guardar su id
+ID=$(curl -s -X POST "$API/viajes" -H "Content-Type: application/json" -d '{"ruta":"Casa a campus Bellavista","medio":"Micro","fecha":"2026-11-30","hora_salida":"07:20","duracion_min":45,"atraso_min":8}' | grep -o '"id": *[0-9]*' | grep -o '[0-9]*')
+echo "Viaje creado con id $ID"
+
+# PUT, PATCH y DELETE sobre el viaje recién creado
+curl -X PUT    "$API/viajes/$ID" -H "Content-Type: application/json" -d '{"ruta":"Casa a campus Bellavista","medio":"Colectivo","fecha":"2026-11-30","hora_salida":"07:30","duracion_min":32,"atraso_min":0}'
+curl -X PATCH  "$API/viajes/$ID" -H "Content-Type: application/json" -d '{"atraso_min":5}'
+curl -X DELETE "$API/viajes/$ID"
+
+# Errores: -i muestra el código de estado (404)
+curl -i "$API/viajes/9999"
 ```
 
 ### Respuestas obtenidas
+
+Estas son las respuestas reales de la API publicada.
 
 `POST /viajes` → **201 Created**
 
@@ -135,16 +155,69 @@ curl -i "$API/viajes/999"   # -i muestra el código de estado (404)
 }
 ```
 
-`POST /viajes` con un dato inválido → **400 Bad Request**
+`PUT /viajes/6` → **200 OK** (reemplaza el viaje completo)
+
+```json
+{
+  "id": 6,
+  "ruta": "Casa a campus Bellavista",
+  "medio": "Colectivo",
+  "fecha": "2026-11-30",
+  "hora_salida": "07:30",
+  "duracion_min": 32,
+  "atraso_min": 0,
+  "estado": "A tiempo"
+}
+```
+
+`PATCH /viajes/6` con `{"atraso_min": 5}` → **200 OK** (cambia solo ese campo)
+
+```json
+{
+  "id": 6,
+  "ruta": "Casa a campus Bellavista",
+  "medio": "Colectivo",
+  "fecha": "2026-11-30",
+  "hora_salida": "07:30",
+  "duracion_min": 32,
+  "atraso_min": 5,
+  "estado": "Atraso leve"
+}
+```
+
+`DELETE /viajes/6` → **200 OK**
+
+```json
+{
+  "mensaje": "Viaje 6 eliminado.",
+  "eliminado": {
+    "id": 6,
+    "ruta": "Casa a campus Bellavista",
+    "medio": "Colectivo",
+    "fecha": "2026-11-30",
+    "hora_salida": "07:30",
+    "duracion_min": 32,
+    "atraso_min": 5
+  }
+}
+```
+
+`POST /viajes` con un dato inválido (`atraso_min` = 999) → **400 Bad Request**
 
 ```json
 { "error": "'atraso_min' debe ser un número entero entre 0 y 240." }
 ```
 
-`GET /viajes/999` → **404 Not Found**
+`GET /viajes/9999` → **404 Not Found**
 
 ```json
-{ "error": "No existe el viaje 999." }
+{ "error": "No existe el viaje 9999." }
+```
+
+`DELETE /viajes` (método no permitido en esa ruta) → **405 Method Not Allowed**
+
+```json
+{ "error": "Método no permitido." }
 ```
 
 ## 🔒 Seguridad
